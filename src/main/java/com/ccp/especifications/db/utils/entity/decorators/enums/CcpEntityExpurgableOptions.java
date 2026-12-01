@@ -2,7 +2,9 @@ package com.ccp.especifications.db.utils.entity.decorators.enums;
 
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.Locale;
 
+import com.ccp.decorators.CcpJsonFieldName;
 import com.ccp.decorators.CcpTimeDecorator;
 
 /**
@@ -44,6 +46,39 @@ public enum CcpEntityExpurgableOptions{
 	,
 	/** One day. */
 	daily(Calendar.DAY_OF_MONTH, "ddMMyyyy", 86400, 86_400_000, "days")
+	,
+	/**
+	 * One week (since 2026-11-30), from Sunday to Saturday: the period is the year of the week and its number
+	 * ({@code YYYYww}, e.g. {@code 202649}), always by the Brazilian rule of the weeks (the week starts on Sunday and the
+	 * first week of the year is the one of January 1st), whatever the locale of the JVM. The year is the one of the week,
+	 * never the one of the calendar: December 31st of 2026 is in the first week of 2027 ({@code 202701}).
+	 */
+	weekly(Calendar.WEEK_OF_YEAR, "YYYYww", 86400, 604_800_000L, "weeks"){
+		/**
+		 * Formats the timestamp as the year of its week and the number of the week, by the Brazilian rule of the weeks.
+		 * @param date the timestamp in milliseconds
+		 * @return the formatted week
+		 */
+		public String getFormattedDate(Long date) {
+			CcpTimeDecorator timeDecorator = new CcpTimeDecorator(date);
+			Locale brazilianLocale = getBrazilianLocale();
+			String formattedWeek = timeDecorator.getFormattedDateTime(this.format, brazilianLocale);
+			return formattedWeek;
+		}
+
+		/**
+		 * The end of a week written as {@link #getFormattedDate(Long)} writes it: its Sunday at 00:00, in
+		 * America/Sao_Paulo, plus one week.
+		 * @param formattedPeriod the week
+		 * @return the timestamp of the end of the week
+		 */
+		public Long getEndOfThePeriod(String formattedPeriod) {
+			Locale brazilianLocale = getBrazilianLocale();
+			CcpTimeDecorator startOfTheWeek = new CcpTimeDecorator(formattedPeriod, this.format, brazilianLocale);
+			Long endOfTheWeek = this.getNextTimeStamp(startOfTheWeek.content);
+			return endOfTheWeek;
+		}
+	}
 	,
 	/** One hour. */
 	hourly(Calendar.HOUR_OF_DAY, "ddMMyyyy HH", 3600, 3_600_000, "hours")
@@ -182,6 +217,23 @@ public enum CcpEntityExpurgableOptions{
 		int actualMaximum = instance.getActualMaximum(field);
 		long total = 86_400_000L * actualMaximum;
 		return total;
+	}
+
+	/**
+	 * The locale of the Brazilian rule of the weeks (the week starts on Sunday, the first week of the year is the one of
+	 * January 1st), used by {@link #weekly}.
+	 * @return the locale pt-BR
+	 */
+	static Locale getBrazilianLocale() {
+		String languageTag = Constants.PT_BR.getValue();
+		Locale brazilianLocale = Locale.forLanguageTag(languageTag);
+		return brazilianLocale;
+	}
+
+	/** The texts of this enum. */
+	enum Constants implements CcpJsonFieldName {
+		/** The language tag of the Brazilian locale. */
+		PT_BR { public String getValue() { return "pt-BR"; } },
 	}
 
 	// until 2026-10-07 a CcpExpurgableOptionNotFound lived here, for a format that matched no granularity; nothing looks

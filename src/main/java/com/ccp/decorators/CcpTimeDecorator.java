@@ -3,6 +3,7 @@ package com.ccp.decorators;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.Locale;
 import java.util.TimeZone;
 
 /**
@@ -35,17 +36,30 @@ public class CcpTimeDecorator implements CcpDecorator<Long> {
 	 * @param pattern the {@code SimpleDateFormat} pattern
 	 */
 	public CcpTimeDecorator(String formattedDateTime, String pattern) {
-		this(parse(formattedDateTime, pattern));
+		this(parse(formattedDateTime, pattern, Locale.getDefault(Locale.Category.FORMAT)));
+	}
+
+	/**
+	 * Wraps the instant named by a text in the given {@code SimpleDateFormat} pattern and locale, read in the
+	 * America/Sao_Paulo time zone, as {@link #getFormattedDateTime(String, Locale)} writes it. The locale matters to the
+	 * patterns of the week ({@code YYYY}, {@code ww}): it says the first day of the week and the days of the first week.
+	 * @param formattedDateTime the date/time text
+	 * @param pattern the {@code SimpleDateFormat} pattern
+	 * @param locale the locale of the pattern
+	 */
+	public CcpTimeDecorator(String formattedDateTime, String pattern, Locale locale) {
+		this(parse(formattedDateTime, pattern, locale));
 	}
 
 	/**
 	 * Reads a date/time text in the America/Sao_Paulo time zone.
 	 * @param formattedDateTime the date/time text
 	 * @param pattern the {@code SimpleDateFormat} pattern
+	 * @param locale the locale of the pattern
 	 * @return the timestamp in milliseconds
 	 */
-	private static Long parse(String formattedDateTime, String pattern) {
-		SimpleDateFormat sdf = new SimpleDateFormat(pattern);
+	private static Long parse(String formattedDateTime, String pattern, Locale locale) {
+		SimpleDateFormat sdf = new SimpleDateFormat(pattern, locale);
 		TimeZone brazilianTimeZone = TimeZone.getTimeZone("America/Sao_Paulo");
 		sdf.setTimeZone(brazilianTimeZone);
 		Date date = sdf.parse(formattedDateTime);
@@ -100,9 +114,23 @@ public class CcpTimeDecorator implements CcpDecorator<Long> {
 	 * @return the formatted date/time
 	 */
 	public String getFormattedDateTime(String pattern) {
+		Locale defaultLocale = Locale.getDefault(Locale.Category.FORMAT);
+		String formattedDateTime = this.getFormattedDateTime(pattern, defaultLocale);
+		return formattedDateTime;
+	}
+
+	/**
+	 * Formats the wrapped timestamp with the given {@code SimpleDateFormat} pattern and locale, in the America/Sao_Paulo
+	 * time zone. The locale matters to the patterns of the week ({@code YYYY}, {@code ww}): it says the first day of the
+	 * week and the days of the first week, so a period of a week must not depend on the locale of the JVM.
+	 * @param pattern the {@code SimpleDateFormat} pattern
+	 * @param locale the locale of the pattern
+	 * @return the formatted date/time
+	 */
+	public String getFormattedDateTime(String pattern, Locale locale) {
 		Date d = new Date();
 		d.setTime(this.content);
-		SimpleDateFormat sdf = new SimpleDateFormat(pattern);
+		SimpleDateFormat sdf = new SimpleDateFormat(pattern, locale);
 		TimeZone brazilianTimeZone = TimeZone.getTimeZone("America/Sao_Paulo");
 		sdf.setTimeZone(brazilianTimeZone);
 		String format = sdf.format(d);
