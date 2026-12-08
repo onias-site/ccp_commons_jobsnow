@@ -78,6 +78,47 @@ public class CcpTextDecorator implements CcpDecorator<String> {
 	}
 
 	/**
+	 * The Unicode blocks whose letters and digits are only styled forms of the plain ones: the bold, italic, script,
+	 * double-struck and monospace alphabets that LinkedIn posts borrow to highlight words, the circled and parenthesized
+	 * letters and the fullwidth forms.
+	 */
+	private static final Set<Character.UnicodeBlock> STYLED_LETTER_BLOCKS = Set.of(
+			Character.UnicodeBlock.MATHEMATICAL_ALPHANUMERIC_SYMBOLS,
+			Character.UnicodeBlock.ENCLOSED_ALPHANUMERICS,
+			Character.UnicodeBlock.ENCLOSED_ALPHANUMERIC_SUPPLEMENT,
+			Character.UnicodeBlock.HALFWIDTH_AND_FULLWIDTH_FORMS
+	);
+
+	/**
+	 * Replaces the styled letters and digits ({@code 𝐒𝐨𝐩𝐡𝐢𝐬}, {@code 𝗝𝗮𝘃𝗮}, {@code Ⓢ}, {@code ｊａｖａ}) by the plain ones
+	 * ({@code Sophis}, {@code Java}, {@code S}, {@code java}), by the compatibility normalization (NFKC) of each one of
+	 * their characters. The other characters are kept as they are: unlike a normalization of the whole text, {@code ™}
+	 * does not become {@code TM}, {@code ²} does not become {@code 2} and the accents stay.
+	 * <p>
+	 * Since 2026-12-08: upper case alone does not turn those characters into letters, so a skill written in them was not
+	 * found in the text of a job posting.
+	 * @return the text with plain letters and digits in place of the styled ones
+	 */
+	public CcpTextDecorator replaceStyledLettersByPlainOnes() {
+		int[] codePoints = this.content.codePoints().toArray();
+		StringBuilder plainText = new StringBuilder();
+		for (int codePoint : codePoints) {
+			String character = Character.toString(codePoint);
+			Character.UnicodeBlock block = Character.UnicodeBlock.of(codePoint);
+			boolean styled = block != null && STYLED_LETTER_BLOCKS.contains(block);
+			if(false == styled) {
+				plainText.append(character);
+				continue;
+			}
+			String plainCharacter = Normalizer.normalize(character, Normalizer.Form.NFKC);
+			plainText.append(plainCharacter);
+		}
+		String plainContent = plainText.toString();
+		CcpTextDecorator plainLettersText = new CcpTextDecorator(plainContent);
+		return plainLettersText;
+	}
+
+	/**
 	 * Extracts, from left to right, the substrings that start at {@code beginDelimiter} and end at the next
 	 * {@code endDelimiter} (both included). The end delimiter is searched after the begin delimiter, so both may be the
 	 * same text; a piece that is opened and never closed is ignored.
