@@ -23,8 +23,8 @@ import com.ccp.especifications.db.utils.entity.decorators.engine.CcpEntityMetaDa
  */
 public final class CcpCacheDecorator {
 	
-	/** The cache implementation registered in the dependency injection. */
-	private final CcpCache cache = CcpDependencyInjection.getDependency(CcpCache.class);
+	/** The cache implementation registered in the dependency injection, whose failures never reach the caller. */
+	private final CcpCache cache = getTolerantCache();
 	
 	/** The key segments accumulated by {@link #incrementKey(String, Object)}, passed to the fallback functions. */
 	private final CcpJsonRepresentation cacheParameters;
@@ -201,8 +201,19 @@ public final class CcpCacheDecorator {
 			return;
 		}
 
-		CcpCache cache = CcpDependencyInjection.getDependency(CcpCache.class);
+		CcpCache cache = getTolerantCache();
 		cache.deleteAll(keys);
+	}
+
+	/**
+	 * The cache of the dependency injection wrapped by {@link CcpCacheFailureTolerant}: a failure of the cache server is a
+	 * miss on a read, is skipped on a write and is only reported.
+	 * @return the wrapped cache
+	 */
+	private static CcpCache getTolerantCache() {
+		CcpCache cache = CcpDependencyInjection.getDependency(CcpCache.class);
+		CcpCacheFailureTolerant tolerantCache = new CcpCacheFailureTolerant(cache);
+		return tolerantCache;
 	}
 	
 	/**
