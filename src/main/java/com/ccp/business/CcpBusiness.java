@@ -1,7 +1,9 @@
 package com.ccp.business;
 
+import java.util.Map;
 import java.util.function.Function;
 
+import com.ccp.decorators.CcpErrorJsonInvalid;
 import com.ccp.decorators.CcpJsonRepresentation;
 import com.ccp.decorators.CcpJsonFieldName;
 import com.ccp.json.defaultvalues.engine.CcpJsonFieldDefaultValuesEngine;
@@ -52,6 +54,42 @@ public interface CcpBusiness extends Function<CcpJsonRepresentation, CcpJsonRepr
 		CcpJsonRepresentation apply = this.apply(jsonWithDefaultValues);
 		return apply;
 	}  
+	/**
+	 * Entry point of a REST endpoint (since 2026-12-14 the endpoint calls the business directly when a service item would
+	 * only delegate to it): converts the map into {@code CcpJsonRepresentation}, validates it with
+	 * {@code CcpJsonValidatorEngine}, fills the default values ({@code @CcpJsonFieldDefaultValue}), runs {@code apply()} and
+	 * returns the output map. A JSON validation error raised during the processing (not during the validation of the
+	 * input) is wrapped in {@link CcpBusinessJsonValidationError}.
+	 * @param map the input map
+	 * @return the output map
+	 */
+	default Map<String, Object> executeFromTheEndpoint(Map<String, Object> map){
+		CcpJsonRepresentation json = new CcpJsonRepresentation(map);
+		Class<?> jsonValidationClass = this.getJsonValidationClass();
+		String name = this.name();
+		CcpJsonValidatorEngine.INSTANCE.validateJson(jsonValidationClass, json, name);
+		CcpJsonRepresentation jsonWithDefaultValues = CcpJsonFieldDefaultValuesEngine.INSTANCE.putDefaultValues(jsonValidationClass, json);
+		try {
+			CcpJsonRepresentation apply = this.apply(jsonWithDefaultValues);
+			return apply.content;
+		} catch (CcpErrorJsonInvalid e) {
+			CcpBusinessJsonValidationError businessJsonValidationError = new CcpBusinessJsonValidationError(e);
+			throw businessJsonValidationError;
+		}
+	}
+
+	/** Wraps a JSON validation error raised during the execution called by an endpoint (not during the validation of its input). */
+	@SuppressWarnings("serial")
+	public static class CcpBusinessJsonValidationError extends RuntimeException {
+		/**
+		 * Wraps the original validation error.
+		 * @param e the original validation error
+		 */
+		private CcpBusinessJsonValidationError(CcpErrorJsonInvalid e) {
+			super(e);
+		}
+	}
+
 	/**
 	 * Returns the identifier of this business rule, used in logs, validation messages and asynchronous tasks.
 	 * @return the fully qualified name of the implementation class
