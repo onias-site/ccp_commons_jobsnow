@@ -65,7 +65,9 @@ public class CcpJsonFieldDefaultValuesEngine {
 			return json;
 		}
 
-		Field replacedField = CcpJsonValidatorEngine.INSTANCE.getReplacedField(field);
+		// a default value declared in the field itself wins over the one of the field its validations are copied from
+		boolean declaredInItself = field.isAnnotationPresent(CcpJsonFieldDefaultValue.class);
+		Field replacedField = declaredInItself ? field : CcpJsonValidatorEngine.INSTANCE.getReplacedField(field);
 		boolean annotationPresent = replacedField.isAnnotationPresent(CcpJsonFieldDefaultValue.class);
 
 		boolean annotationIsMissing = false == annotationPresent;
